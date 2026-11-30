@@ -1,4 +1,11 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+
+export const metadata: Metadata = {
+  title: "Supprimer votre compte | AMAZER",
+  description: "Comment demander la suppression de votre compte AMAZER et de vos données.",
+  alternates: { canonical: "/legal/account-deletion" },
+};
 
 export default function AccountDeletionPage() {
   return (

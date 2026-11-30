@@ -135,6 +135,25 @@ const nextConfig = {
           { protocol: "https", hostname: "f003.backblazeb2.com", pathname: "/file/amazer-media/**" },
         ],
   },
+  // Anciennes adresses « ?id= » (variantes de l'application mobile) → adresse officielle de la page,
+  // pour que Google ne voie pas deux adresses pour le même contenu.
+  async redirects() {
+    if (isStaticExport) {
+      return [];
+    }
+    const toCanonical = (source, key, base) => ({
+      source,
+      has: [{ type: "query", key, value: "(?<val>[^&]+)" }],
+      destination: `${base}/:val`,
+      permanent: true,
+    });
+    return [
+      toCanonical("/product", "id", "/product"),
+      toCanonical("/shop", "vendorId", "/shop"),
+      toCanonical("/category", "slug", "/category"),
+      toCanonical("/revendeur", "u", "/revendeur"),
+    ];
+  },
   async rewrites() {
     if (isStaticExport) {
       return [];

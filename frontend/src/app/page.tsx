@@ -1,9 +1,12 @@
+import type { Metadata } from "next";
 import { HomeClient } from "@/components/home/HomeClient";
 import { filterPublicHomeContent, filterPublicProductSearchResult, filterPublicPromotions, filterPublicStorefronts } from "@/lib/public-catalog-filter";
 import { fetchPublicApi } from "@/lib/seo";
 import type { PromotionItem, VendorStorefront } from "@/types/catalog";
 import type { HomeContent } from "@/types/content";
 import type { ProductSearchResult } from "@/types/product";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 /** Page régénérée au plus toutes les minutes : un établissement mis « À la une » par l'admin apparaît vite. */
 const REVALIDATE_SECONDS = 60;

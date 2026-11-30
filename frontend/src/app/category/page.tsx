@@ -1,20 +1,10 @@
-"use client";
+import type { Metadata } from "next";
 
-import { useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { CategoryQueryClient } from "./CategoryQueryClient";
 
-import { CategoryView } from "@/components/catalog/CategoryView";
+/** Variante ?slug= (application mobile) : pas indexée, l'adresse officielle est /category/{slug}. */
+export const metadata: Metadata = { robots: { index: false, follow: true } };
 
-// Variante ?slug= pour l'application mobile (export statique).
-function CategoryContent() {
-  const searchParams = useSearchParams();
-  return <CategoryView slug={searchParams.get("slug") ?? ""} />;
-}
-
-export default function CategoryPage() {
-  return (
-    <Suspense fallback={null}>
-      <CategoryContent />
-    </Suspense>
-  );
+export default function Page() {
+  return <CategoryQueryClient />;
 }

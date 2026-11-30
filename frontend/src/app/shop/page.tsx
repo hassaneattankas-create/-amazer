@@ -1,20 +1,10 @@
-"use client";
+import type { Metadata } from "next";
 
-import { useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { ShopQueryClient } from "./ShopQueryClient";
 
-import { ShopView } from "@/components/storefront/ShopView";
+/** Variante ?vendorId= (application mobile) : pas indexée, l'adresse officielle est /shop/{id}. */
+export const metadata: Metadata = { robots: { index: false, follow: true } };
 
-// Variante ?vendorId= pour l'application mobile (export statique sans route dynamique).
-function ShopContent() {
-  const searchParams = useSearchParams();
-  return <ShopView vendorId={searchParams.get("vendorId") ?? ""} />;
-}
-
-export default function VendorShopPage() {
-  return (
-    <Suspense fallback={null}>
-      <ShopContent />
-    </Suspense>
-  );
+export default function Page() {
+  return <ShopQueryClient />;
 }

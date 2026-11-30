@@ -1,3 +1,11 @@
+import type { Metadata } from "next";
+
+export const metadata: Metadata = {
+  title: "Politique de confidentialité | AMAZER",
+  description: "Comment AMAZER collecte, utilise et protège vos données personnelles.",
+  alternates: { canonical: "/legal/privacy" },
+};
+
 export default function PrivacyPolicyPage() {
   return (
     <section className="mx-auto w-full max-w-4xl px-gutter pb-16 pt-4">

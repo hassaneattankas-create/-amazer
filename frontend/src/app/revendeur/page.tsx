@@ -1,20 +1,10 @@
-"use client";
+import type { Metadata } from "next";
 
-import { useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { ResellerQueryClient } from "./ResellerQueryClient";
 
-import { ResellerShopView } from "@/components/reseller/ResellerShopView";
+/** Variante ?u= (application mobile) : pas indexée, l'adresse officielle est /revendeur/{id}. */
+export const metadata: Metadata = { robots: { index: false, follow: true } };
 
-// Variante ?u= pour l'application mobile (export statique).
-function ResellerShopContent() {
-  const searchParams = useSearchParams();
-  return <ResellerShopView resellerId={searchParams.get("u") ?? ""} />;
-}
-
-export default function ResellerShopPage() {
-  return (
-    <Suspense fallback={null}>
-      <ResellerShopContent />
-    </Suspense>
-  );
+export default function Page() {
+  return <ResellerQueryClient />;
 }

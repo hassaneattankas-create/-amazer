@@ -4,6 +4,7 @@ import { BookOpen, CheckCircle2, ExternalLink, Target } from "lucide-react";
 import { COURSES, RESOURCES } from "./courses";
 
 export const metadata = {
+  alternates: { canonical: "/formations" },
   title: "Formations gratuites — AMAZER",
   description: "Formations pratiques pour vendre, revendre sans stock, faire de l'affiliation et vendre sur WhatsApp, avec AMAZER.",
 };

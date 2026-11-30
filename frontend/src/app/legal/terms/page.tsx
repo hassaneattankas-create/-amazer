@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 export const metadata = {
+  alternates: { canonical: "/legal/terms" },
   title: "Conditions d'utilisation — AMAZER",
   description: "Règles d'utilisation d'AMAZER : achats, restaurants, hôtels, trajets, paiements, remboursements, avis, affiliation.",
 };
