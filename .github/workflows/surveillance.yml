@@ -1,0 +1,54 @@
+name: Surveillance du site (alerte par e-mail)
+
+# Vérifie plusieurs fois par jour que le catalogue s'affiche vraiment (donc que la base répond),
+# et que la consommation de la base Neon reste sous le quota gratuit.
+# En cas de problème, cette tâche échoue : GitHub envoie alors un e-mail d'alerte.
+on:
+  schedule:
+    - cron: "0 6,9,12,15,18,21 * * *" # 7 h, 10 h, 13 h, 16 h, 19 h et 22 h à Niamey
+  workflow_dispatch: {}
+
+jobs:
+  surveiller:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Le catalogue s'affiche-t-il ?
+        run: |
+          ok=0
+          for essai in 1 2 3; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 90 \
+              "https://amazer.store/backend-api/api/v1/categories?limit=1" || echo 000)
+            echo "Essai $essai : réponse $code"
+            if [ "$code" = "200" ]; then ok=1; break; fi
+            sleep 60
+          done
+          if [ "$ok" != "1" ]; then
+            echo "::error::AMAZER ne répond pas : la base de données est peut-être coupée (quota Neon ?). Voir le journal avec l'outil « Journal d'erreurs de l'API »."
+            echo "PANNE : le catalogue AMAZER ne s'affiche pas (dernière réponse : $code)." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "Catalogue OK." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Consommation de la base Neon
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          # Quota gratuit en heures de calcul (CU-heures) par mois ; alerte à 70 %.
+          QUOTA_HEURES: "100"
+          SEUIL: "70"
+        run: |
+          if [ -z "$NEON_API_KEY" ]; then
+            echo "Clé NEON_API_KEY absente : surveillance du quota non active (voir docs)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          data=$(curl -sS -H "Authorization: Bearer $NEON_API_KEY" -H "Accept: application/json" \
+            "https://console.neon.tech/api/v2/projects?limit=10")
+          echo "$data" | jq -r '.projects[] | "\(.name) | calcul ce mois : \(((.compute_time_seconds // 0) / 3600 * 10 | floor) / 10) CU-h"' \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+          max=$(echo "$data" | jq '[.projects[].compute_time_seconds // 0] | max / 3600')
+          pct=$(awk -v m="$max" -v q="$QUOTA_HEURES" 'BEGIN { printf "%d", m * 100 / q }')
+          echo "Utilisé : ${pct} % du quota mensuel." | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$pct" -ge "$SEUIL" ]; then
+            echo "::error::La base Neon a utilisé ${pct} % de son quota du mois : risque de panne avant la fin du mois."
+            exit 1
+          fi

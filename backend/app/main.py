@@ -12,6 +12,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import ValidationError
 from sqlalchemy import func, select, text
+from sqlalchemy.exc import OperationalError
 
 from app import models as _models  # noqa: F401
 from app.config import get_settings
@@ -488,21 +489,34 @@ def _seed_official_lists() -> None:
         db.close()
 
 
+def _database_reachable() -> bool:
+    """Vrai si la base répond. Une base coupée (quota, panne) ne doit pas empêcher le serveur de démarrer."""
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        return True
+    except Exception:  # noqa: BLE001 - toute erreur de connexion = base injoignable
+        logger.exception("Base de données injoignable au démarrage : préparation de la base reportée au prochain démarrage.")
+        return False
+
+
 @app.on_event("startup")
 def on_startup() -> None:
-    if settings.bootstrap_on_startup:
-        _bootstrap_database_if_needed()
-    _ensure_admin_account()
-    _assign_missing_categories()
-    _backfill_affiliate_ledger()
-    _seed_official_lists()
+    db_ok = _database_reachable()
+    if db_ok:
+        if settings.bootstrap_on_startup:
+            _bootstrap_database_if_needed()
+        _ensure_admin_account()
+        _assign_missing_categories()
+        _backfill_affiliate_ledger()
+        _seed_official_lists()
     if settings.app_env.lower() not in ("test", "testing"):
         # Fin des promotions et rappels de paiements : dans la tâche horaire (_periodic_tasks_if_due),
         # pour ne pas réveiller la base toutes les 15 minutes (quota mensuel Neon).
         from app.services.keep_awake import start_keep_awake_worker
 
         start_keep_awake_worker()
-    if settings.is_production() and settings.curated_public_catalog_mode:
+    if db_ok and settings.is_production() and settings.curated_public_catalog_mode:
         from seed_demo_storefronts import main as seed_storefronts_main
         from seed_demo_restaurants import main as seed_restaurants_main
 
@@ -665,6 +679,20 @@ def request_validation_exception_handler(
     exc: RequestValidationError,
 ) -> JSONResponse:
     return JSONResponse(status_code=422, content={"detail": _safe_validation_errors(exc)})
+
+
+@app.exception_handler(OperationalError)
+def database_unavailable_handler(request: Request, exc: OperationalError) -> JSONResponse:
+    """Base injoignable (quota, panne, coupure réseau) : message clair et code 503, sans alerte à chaque requête."""
+    logging.getLogger(__name__).error("Base injoignable sur %s %s : %s", request.method, request.url.path, type(exc.orig).__name__)
+    return JSONResponse(
+        status_code=503,
+        content={
+            "detail": "AMAZER est momentanément indisponible. Réessayez dans quelques minutes.",
+            "code": "service_unavailable",
+        },
+        headers={"Retry-After": "300"},
+    )
 
 
 @app.exception_handler(Exception)
