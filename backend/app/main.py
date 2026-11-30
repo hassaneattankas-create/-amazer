@@ -497,12 +497,8 @@ def on_startup() -> None:
     _backfill_affiliate_ledger()
     _seed_official_lists()
     if settings.app_env.lower() not in ("test", "testing"):
-        from app.services.promo_service import start_promo_expiry_worker
-
-        start_promo_expiry_worker()
-        from app.services.payment_wait_alerts import start_payment_wait_worker
-
-        start_payment_wait_worker()
+        # Fin des promotions et rappels de paiements : dans la tâche horaire (_periodic_tasks_if_due),
+        # pour ne pas réveiller la base toutes les 15 minutes (quota mensuel Neon).
         from app.services.keep_awake import start_keep_awake_worker
 
         start_keep_awake_worker()
@@ -539,6 +535,16 @@ def _station_tasks_once_per_hour() -> None:
         )
         db.commit()
         if claimed.rowcount:
+            try:
+                _expire_subscriptions(db, now)
+            except Exception:  # noqa: BLE001 - n'empêche pas les autres tâches
+                db.rollback()
+                logger.exception("Fin des abonnements échus impossible.")
+            from app.services.payment_wait_alerts import _run_once as payment_wait_run_once
+            from app.services.promo_service import _run_expiry_once
+
+            _run_expiry_once()
+            payment_wait_run_once()
             run_station_tasks(db, now)
             # Résumé du matin de l'admin (une fois par jour, après 7 h à Niamey).
             from app.services import admin_brief, daily_maintenance
@@ -553,55 +559,64 @@ def _station_tasks_once_per_hour() -> None:
         db.close()
 
 
+def _expire_subscriptions(db, now) -> None:
+    """Abonnements échus : boutiques en formule gratuite ; restaurants et Premium hors ligne jusqu'au réabonnement."""
+    from sqlalchemy import update
+    from app.models.product import Price
+    from app.models.seller_profile import SellerProfile
+    from app.services import shop_plan_service as shop_plan
+
+    expired_profiles = db.scalars(
+        select(SellerProfile).where(
+            SellerProfile.subscription_paid_until.is_not(None),
+            SellerProfile.subscription_paid_until < now,
+        )
+    ).all()
+    expired_vendor_ids = []
+    for expired in expired_profiles:
+        if shop_plan.is_free_plan(expired, now):
+            shop_plan.apply_free_plan(db, expired)
+        else:
+            expired_vendor_ids.append(expired.vendor_id)
+    db.commit()
+    if expired_vendor_ids:
+        db.execute(
+            update(Vendor)
+            .where(Vendor.id.in_(expired_vendor_ids), Vendor.is_active.is_(True))
+            .values(is_active=False)
+        )
+        db.execute(
+            update(Price)
+            .where(Price.vendor_id.in_(expired_vendor_ids), Price.is_active.is_(True))
+            .values(is_active=False)
+        )
+        db.commit()
+
+
+_last_periodic_run = 0.0
+PERIODIC_MIN_SECONDS = 55 * 60
+# Nuit à Niamey (UTC+1) : de 0 h à 6 h, aucune tâche automatique, la base peut dormir.
+NIGHT_HOURS_NIAMEY = range(0, 6)
+
+
+def _periodic_tasks_if_due() -> None:
+    """Tâches automatiques au plus une fois par heure, sans toucher la base entre deux passages."""
+    import time
+    from datetime import UTC, datetime, timedelta
+
+    global _last_periodic_run
+    if time.monotonic() - _last_periodic_run < PERIODIC_MIN_SECONDS:
+        return
+    if (datetime.now(UTC) + timedelta(hours=1)).hour in NIGHT_HOURS_NIAMEY:
+        return
+    _last_periodic_run = time.monotonic()
+    _station_tasks_once_per_hour()
+
+
 @app.get("/ping")
 def ping(background_tasks: BackgroundTasks) -> dict[str, str]:
-    """Endpoint leger + desactivation lazy des abonnements vendeur expires + taches des stations (en arriere-plan)."""
-    background_tasks.add_task(_station_tasks_once_per_hour)
-    from datetime import UTC, datetime
-    from sqlalchemy import update
-    from app.models.seller_profile import SellerProfile
-    from app.models.product import Price
-
-    try:
-        now = datetime.now(UTC)
-        db = SessionLocal()
-        try:
-            from app.services import shop_plan_service as shop_plan
-
-            expired_profiles = db.scalars(
-                select(SellerProfile).where(
-                    SellerProfile.subscription_paid_until.is_not(None),
-                    SellerProfile.subscription_paid_until < now,
-                )
-            ).all()
-            # Boutiques : formule gratuite (restent en ligne, 5 produits visibles au plus).
-            # Restaurants et Premium : hors ligne jusqu'au reabonnement, comme avant.
-            expired_vendor_ids = []
-            for expired in expired_profiles:
-                if shop_plan.is_free_plan(expired, now):
-                    shop_plan.apply_free_plan(db, expired)
-                else:
-                    expired_vendor_ids.append(expired.vendor_id)
-            db.commit()
-            if expired_vendor_ids:
-                db.execute(
-                    update(Vendor)
-                    .where(Vendor.id.in_(expired_vendor_ids), Vendor.is_active.is_(True))
-                    .values(is_active=False)
-                )
-                db.execute(
-                    update(Price)
-                    .where(Price.vendor_id.in_(expired_vendor_ids), Price.is_active.is_(True))
-                    .values(is_active=False)
-                )
-                db.commit()
-        except Exception:
-            db.rollback()
-        finally:
-            db.close()
-    except Exception:
-        pass
-
+    """Garde le serveur éveillé sans réveiller la base ; les tâches automatiques passent au plus une fois par heure."""
+    background_tasks.add_task(_periodic_tasks_if_due)
     return {"pong": "ok"}
 
 
