@@ -1,0 +1,24 @@
+name: Journal d'erreurs de l'API (lecture seule)
+
+# Lancement manuel. Affiche les dernières lignes d'erreur du serveur amazer-api, sans rien modifier.
+# Les adresses de connexion et jetons éventuels sont masqués avant affichage.
+on:
+  workflow_dispatch: {}
+
+jobs:
+  logs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+    steps:
+      - name: Dernières erreurs
+        run: |
+          api() { curl -sS -H "Authorization: Bearer $RENDER_API_KEY" "https://api.render.com/v1$1"; }
+          svc=$(api "/services?name=amazer-api&limit=5" | jq -r '.[0].service.id')
+          owner=$(api "/services/$svc" | jq -r '.ownerId')
+          api "/logs?ownerId=$owner&resource=$svc&limit=80&direction=backward" \
+            | jq -r '.logs[]? | "\(.timestamp) \(.message)"' \
+            | grep -iE "error|exception|traceback|refused|timeout|quota|limit|suspend|operational|psycopg|sqlalchemy" \
+            | sed -E 's#[a-z]+(\+[a-z0-9_]+)?://[^ ]+#<adresse masquée>#g; s#(password|token|secret|key)=[^ &]+#\1=<masqué>#gi' \
+            | head -40 | tee -a "$GITHUB_STEP_SUMMARY"
