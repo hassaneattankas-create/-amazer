@@ -53,6 +53,7 @@ from app.routes.local_services import router as local_services_router
 from app.routes.station_space import router as station_space_router
 from app.routes.official_lists import router as official_lists_router
 from app.routes.payment_methods import router as payment_methods_router
+from app.routes.admin_program import router as admin_program_router
 from app.services.security_log_service import log_security_event
 
 settings = get_settings()
@@ -324,6 +325,8 @@ def _bootstrap_database_if_needed() -> None:
         "ALTER TABLE restaurant_menu_items ADD COLUMN IF NOT EXISTS archived BOOLEAN NOT NULL DEFAULT FALSE",
         "ALTER TABLE seller_profiles ADD COLUMN IF NOT EXISTS weekly_hours JSONB",
         "ALTER TABLE seller_profiles ADD COLUMN IF NOT EXISTS orders_paused BOOLEAN NOT NULL DEFAULT FALSE",
+        "ALTER TABLE seller_profiles ADD COLUMN IF NOT EXISTS program_tag VARCHAR(40)",
+        "CREATE INDEX IF NOT EXISTS ix_seller_profiles_program_tag ON seller_profiles (program_tag)",
         "ALTER TABLE hotel_bookings ADD COLUMN IF NOT EXISTS departure_time VARCHAR(5)",
         (
             "CREATE TABLE IF NOT EXISTS media_files ("
@@ -724,6 +727,7 @@ app.include_router(orders_router, prefix=settings.api_prefix)
 app.include_router(restaurant_router, prefix=settings.api_prefix)
 app.include_router(media_router, prefix=settings.api_prefix)
 app.include_router(admin_finance_router, prefix=settings.api_prefix)
+app.include_router(admin_program_router, prefix=settings.api_prefix)
 app.include_router(admin_router, prefix=settings.api_prefix)
 app.include_router(content_router, prefix=settings.api_prefix)
 app.include_router(admin_content_router, prefix=settings.api_prefix)

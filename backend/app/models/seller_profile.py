@@ -74,6 +74,8 @@ class SellerProfile(Base):
     # Facturation choisie par l'admin : "subscription" (abonnement), "commission" (part de chaque billet
     # vendu, sans abonnement) ou "both" (les deux). Utilise pour les compagnies de transport.
     billing_mode: Mapped[str] = mapped_column(String(20), nullable=False, default="subscription", server_default="subscription")
+    # Programme partenaire (ex. « FONAP ») : sert au rapport mensuel du partenariat.
+    program_tag: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
     # Commission par billet propre a la compagnie (en %) ; None = taux general (Admin > Tarifs).
     ticket_commission_percent: Mapped[float | None] = mapped_column(Float, nullable=True)
     # Services de proximite (vitrine Premium, type choisi par l'admin) : "pharmacy" ou "fuel_station".

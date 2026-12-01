@@ -50,6 +50,8 @@ declare module "lucide-react" {
   export const Clock3: LucideIcon;
   export const CreditCard: LucideIcon;
   export const Download: LucideIcon;
+  export const Printer: LucideIcon;
+  export const Handshake: LucideIcon;
   export const Eye: LucideIcon;
   export const EyeOff: LucideIcon;
   export const Flame: LucideIcon;

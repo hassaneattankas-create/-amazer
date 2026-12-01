@@ -218,6 +218,13 @@ Format : `## Titre` = une fiche ; les lignes `- …` = son contenu. La section
 - Pharmacies et stations : numéro AMAZER pour « Se faire livrer » depuis les pharmacies, numéro pour « Commander du gaz » depuis les stations (vide = bouton masqué), villes où AMAZER livre (ex. Niamey, Maradi, Zinder).
 - Affiliés et revendeurs : part des abonnements, durée, bonus client, délai de sécurité, minimum de paiement, plafonds anti-fraude, primes ambassadeurs, commission sur la marge des revendeurs.
 
+## Admin · Programmes partenaires (rapport mensuel, ex. FONAP)
+- Où : Admin › menu « Programmes partenaires ».
+- Programme : taper son nom (ex. FONAP) ; Mois du rapport : choisir le mois.
+- « Entreprises du programme » : chercher une entreprise par nom ou ville, « Ajouter » ; « Retirer » pour l'enlever. Une entreprise n'appartient qu'à un programme.
+- « Rapport » : chiffres du mois pour toutes les entreprises du programme (entreprises, boutiques actives avec 5 produits ou plus, produits en ligne, visites, contacts, commandes, commandes livrées, ventes livrées, clients), puis le détail entreprise par entreprise.
+- « Télécharger pour Excel » donne un fichier à ouvrir dans Excel ; « Imprimer ou enregistrer en PDF » sort le rapport à envoyer au partenaire.
+
 ## Admin · Stations-essence : abonnement et paliers
 - Où : Vendeurs et tarifs › carte « Stations-essence : abonnement et paliers ».
 - Calcul : abonnement de base d'une marque (si vide : le prix Premium) avec quelques stations comprises (3 par défaut), puis un prix par station supplémentaire, dégressif : palier 1 jusqu'à la 10e station (2 000 F), palier 2 jusqu'à la 30e (1 500 F), palier 3 au-delà (1 000 F). Toutes ces valeurs sont réglables.
